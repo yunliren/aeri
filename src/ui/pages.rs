@@ -706,7 +706,12 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     // Each chip's feed scrolls on its own.
     let chip = h.chips.iter().find(|c| c.selected).map(|c| c.title.as_str());
     let mut hide_title = None;
-    for (i, s) in h.shelves.iter().enumerate() {
+    let compact = crate::preset::active().id == "lowell-green";
+    let mut shelves: Vec<_> = h.shelves.iter().enumerate().collect();
+    if compact {
+        shelves.sort_by_key(|(i,s)| if *i < 6 && matches!(&s.kind, ShelfKind::Cards(_)) { 0 } else { 1 });
+    }
+    for (i, s) in shelves {
         if app.hidden_home.iter().any(|t| same_home_section(t, &s.title)) {
             continue;
         }
@@ -722,7 +727,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
                     continue;
                 }
                 let (strap, thumb) = if s.own { (None, None) } else { (s.strapline.as_deref(), s.strap_thumb.as_deref()) };
-                if s.speed_dial {
+                if s.speed_dial && !compact {
                     let more = s.more.as_ref().filter(|m| m.id == crate::ytm::LISTEN_AGAIN).and_then(|m| m.params.as_deref());
                     speed_dial_shelf(ui, &app.liked, &mut app.actions, &id, title, strap, thumb, &cards, more, widescreen, Some(&mut hide));
                 } else {
@@ -800,6 +805,19 @@ fn cards_shelf_buttons(ui: &mut Ui, liked: &HashSet<String>, acts: &mut Vec<Acti
     let g = arrive::group(ui, id);
     let ((l, r), clicked) = arrive::item(ui, g, 0, 10.0, |ui| widgets::shelf_header_buttons(ui, title, strap, thumb, Some(shelf_arrows(ui, id, false)), buttons, hide));
     let nudge = r as i32 - l as i32;
+    if crate::preset::active().id == "lowell-green" {
+        let gap = 23.0;
+        let cols = ((ui.available_width()+gap)/134.0).round().max(1.0);
+        let w = ((ui.available_width()+gap)/cols-gap).floor().clamp(98.0,128.0);
+        h_scroll(ui,id,nudge,cards.len(),w,gap,|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (i,&c) in cards.iter().enumerate() {
+                let is_liked = matches!(&c.target, Target::Song(t) if liked.contains(&t.id));
+                arrive::item(ui,g,i+1,16.0,|ui| card(ui,c,w,is_liked,None,acts));
+            }
+        });
+        return clicked;
+    }
     let row: Vec<(usize, &Card, f32)> = cards.iter().enumerate().map(|(i, &c)| (i, c, card_width(c, widescreen))).collect();
     let widths: Vec<f32> = row.iter().map(|(_, _, w)| *w).collect();
     h_scroll_widths(ui, id, nudge, &widths, 18.0, |ui| draw_card_row(ui, liked, acts, g, &row));

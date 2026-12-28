@@ -426,6 +426,8 @@ pub fn name_of(glyph: char) -> Option<&'static str> {
         icon::HOUSE => "home",
         icon::COMPASS => "explore",
         icon::LIBRARY => "library",
+        icon::PLAY if crate::preset::active().id == "lowell-green" => "play",
+        icon::PAUSE if crate::preset::active().id == "lowell-green" => "pause",
         icon::SKIP_BACK => "previous",
         icon::SKIP_FORWARD => "next",
         icon::LIST_MUSIC => "up_next",

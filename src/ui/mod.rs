@@ -3312,11 +3312,11 @@ impl eframe::App for App {
                 SidebarStyle::Transparent => egui::Frame::new().inner_margin(side_margin),
                 SidebarStyle::Solid => egui::Frame::new().fill(look.solid()).stroke(border).inner_margin(side_margin),
                 SidebarStyle::Floating => egui::Frame::new()
-                    .fill(theme::panel(side_alpha.max(0.3)))
-                    .stroke(egui::Stroke::new(1.0, theme::glass_panel(0.08)))
+                    .fill(if look.id == "lowell-green" { Color32::from_gray(18) } else { theme::panel(side_alpha.max(0.3)) })
+                    .stroke(egui::Stroke::new(1.0, if look.id == "lowell-green" { Color32::from_gray(42) } else {theme::glass_panel(0.08)}))
                     .corner_radius(egui::CornerRadius::same(theme::panel_radius().max(12)))
                     .outer_margin(egui::Margin { left: 10, right: 4, top: 10 + below, bottom: 10 })
-                    .inner_margin(egui::Margin::symmetric(12, 14)),
+                    .inner_margin(egui::Margin::symmetric(12, if look.id == "lowell-green" { 8 } else { 14 })),
             };
             // As wide as it's drawn: the rail's width once collapsed.
             let full_side = shell::sidebar_w(self, &ctx);
@@ -3338,7 +3338,7 @@ impl eframe::App for App {
                     shell::sidebar(self, ui)
                 });
             // Once it's all the way open, and Now Playing isn't over it: its edge drags.
-            if collapse < 0.01 && !shell::is_rail(self) && (np == 0.0 || shell::sidebar_resizing(&ctx)) {
+            if (look.id == "lowell-green" || (collapse < 0.01 && !shell::is_rail(self))) && (np == 0.0 || shell::sidebar_resizing(&ctx)) {
                 shell::sidebar_resize_handle(self, &ctx, side.response.rect - side_frame.outer_margin);
             } else {
                 shell::sidebar_resize_settle(self, &ctx);
@@ -3400,8 +3400,9 @@ impl eframe::App for App {
                 side_foot = Some(side.response.rect.with_min_y(screen.bottom() - self.bar_height()));
             }
             let sheet = app_style.sheet.map_or((Color32::TRANSPARENT, 0), |[a, r]| (theme::glass(a), r as u8));
+            let lowell = look.id == "lowell-green";
             let _content = egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(sheet.0).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: 28, right: 0, top: titlebar::top_margin(14, 42.0), bottom: 0 }))
+                .frame(egui::Frame::new().fill(if lowell { Color32::BLACK } else { sheet.0 }).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: 28, right: 0, top: titlebar::top_margin(14, 42.0), bottom: 0 }))
                 .show(ui, |ui| {
                     let glass = crate::shader::glass_ready() && !light;
                     let under_top = glass && app_style.glass.top_bar.is_some();
@@ -3412,6 +3413,18 @@ impl eframe::App for App {
                     if !under_top && !under_bar {
                         self.page_insets = [0.0, 0.0];
                         let back = shell::top_bar(self, ui);
+                        if lowell {
+                            ui.add_space(10.0);
+                            let panel = ui.available_rect_before_wrap();
+                            let panel = egui::Rect::from_min_max(panel.min - egui::vec2(23.0,0.0), panel.max - egui::vec2(9.0,8.0));
+                            ui.painter().rect_filled(panel, 17.0, Color32::from_gray(18));
+                            ui.painter().rect_stroke(panel,17.0,egui::Stroke::new(1.0,Color32::from_gray(42)),egui::StrokeKind::Inside);
+                            let inner = panel.shrink2(egui::vec2(20.0,15.0));
+                            let mut body = ui.new_child(egui::UiBuilder::new().scope_id(page_id).max_rect(inner));
+                            body.set_clip_rect(panel.shrink(4.0).intersect(ui.clip_rect()));
+                            pages::page(self, &mut body, now);
+                            return back;
+                        }
                         ui.add_space(6.0);
                         ui.scope_builder(egui::UiBuilder::new().scope_id(page_id), |ui| pages::page(self, ui, now));
                         return back;

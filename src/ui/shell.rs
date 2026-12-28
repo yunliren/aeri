@@ -648,7 +648,7 @@ pub fn is_rail(app: &App) -> bool {
 
 /// How collapsed the sidebar is, 0 (full) to 1 (icon rail), eased over the toggle.
 pub fn sidebar_collapse(app: &App, ctx: &egui::Context) -> f32 {
-    let t = ctx.animate_bool_with_time(egui::Id::unique("sidebar-collapse"), is_rail(app), 0.28 * theme::speed());
+    let t = ctx.animate_bool_with_time(egui::Id::unique("sidebar-collapse"), is_rail(app), (if app.look().id == "lowell-green" { 0.22 } else { 0.28 }) * theme::speed());
     // Ease in-out: starts and lands gently in both directions.
     t * t * (3.0 - 2.0 * t)
 }
@@ -694,11 +694,13 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     // (to clear macOS's window buttons) moves them over by half what it added, as it
     // collapses. Only that: elsewhere, and in a theme's own wide rail, they stay put.
     let shift = (rail_w - item.rail_px.max(60.0)).max(0.0) / 2.0 * t;
-    let icon_x = ICON_X + shift;
+    let lowell = app.look().id == "lowell-green";
+    let icon_x = if lowell { lerp(ICON_X..=(rail_w - 40.0) / 2.0, t) } else { ICON_X + shift };
 
     // Brand row. Laid out on its own, with only its height taken here: on the rail
     // it's wider than the rail, and would widen every row under it past what's seen, their
     // highlights cut off at the rail's edge.
+    if !lowell {
     let row_w = ui.available_width();
     let head_rect = Rect::from_min_size(ui.cursor().min, vec2(row_w, ui.spacing().interact_size.y));
     let mut head = ui.new_child(egui::UiBuilder::new().max_rect(head_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -718,7 +720,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         // Aeri's own mark, whichever app icon is picked; on whole pixels, so it stays sharp.
         let ppp = ui.ctx().pixels_per_point();
         let mark = Rect::from_min_size(r.min.round_to_pixels(ppp), r.size().round_to_pixels(ppp));
-        super::pages::icon_at(ui, crate::appicon::get(crate::appicon::CLASSIC), mark);
+        super::pages::icon_at(ui, crate::appicon::get(app.app_icon), mark);
         if cfg!(target_os = "macos") {
             ui.multiply_opacity(a);
         }
@@ -740,7 +742,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     }
     ui.allocate_space(vec2(row_w, head.min_rect().height()));
     ui.add_space(22.0);
-
+    }
     let mut go_to: Option<Page> = None;
     let look = NavLook::of(app);
     let nav_h = if item.rail_labels { lerp(item.height..=item.rail_height.unwrap_or(item.height.max(62.0)), t) } else { lerp(item.height..=item.rail_height.unwrap_or(item.height), t) };
@@ -804,6 +806,12 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             let at = pos2(x0 + 48.0 + slid, rect.center().y - text.size().y / 2.0);
             ui.painter().galley(at, text, theme::with_alpha(fg, a * lerp(idle..=1.0, (h + s).min(1.0))));
         }
+        if glyph == icon::LIBRARY && crate::preset::active().id == "lowell-green" {
+            widgets::context_popup(&resp).show(|ui| {
+                if ui.button(crate::tr!("nav-listen-together")).clicked() { *go_to = Some(Page::Jam); ui.close(); }
+                if ui.button(crate::tr!("nav-recap")).clicked() { *go_to = Some(Page::Recap); ui.close(); }
+            });
+        }
         if resp.clicked() {
             *go_to = Some(page);
         }
@@ -811,12 +819,14 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     nav(ui, icon::HOUSE, crate::tr!("settings-home"), Page::Home, matches!(p, Page::Home | Page::ListenAgain(_)), &mut go_to);
     nav(ui, icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::NewReleases | Page::Mood(_)), &mut go_to);
     nav(ui, icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_)), &mut go_to);
+    if app.look().id != "lowell-green" || app.jam.active() {
     let jam_label = match app.jam.member_count() {
         n if app.jam.active() && n > 0 => crate::tr!("jam-listening-count", count = n),
         _ => crate::tr!("nav-listen-together").to_owned(),
     };
     nav(ui, icon::USERS, &jam_label, Page::Jam, p == Page::Jam, &mut go_to);
     nav(ui, icon::CHART, crate::tr!("nav-recap"), Page::Recap, p == Page::Recap, &mut go_to);
+    }
 
     let transferring = super::transfer::sidebar_visible(app, ui.input(|i| i.time));
     // A downloaded update (Restart), or for a packaged copy a new one that's out (its notes).
@@ -831,7 +841,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     // 58 pt, the update's 52.
     let card_h = |h: f32| 6.0 + ui.spacing().item_spacing.y + h;
     let divider_h = if item.hide_divider { 0.0 } else { 1.0 + 16.0 + ui.spacing().item_spacing.y };
-    let bottom_h = nav_h + 8.0 + divider_h + if transferring { card_h(58.0) } else { 0.0 } + if ready.is_some() { card_h(52.0) } else { 0.0 };
+    let bottom_h = (if lowell { 0.0 } else { nav_h + 8.0 + divider_h }) + if transferring { card_h(58.0) } else { 0.0 } + if ready.is_some() { card_h(52.0) } else { 0.0 };
     // The Library page asks to sign in itself (all but Downloads, which needs no account): two
     // prompts side by side would be one too many.
     let asks = !app.logged_in && !matches!(&p, Page::Library(tab) if *tab != LibTab::Downloads);
@@ -840,13 +850,15 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         sign_in_room(ui.available_height() - bottom_h - ui.spacing().item_spacing.y, note_h + ui.spacing().item_spacing.y + 8.0, if t < 0.5 { 38.0 } else { nav_h }, t, divider_h)
     });
     let low = ask.is_some_and(|a| a.low);
-    let (above, below) = if low { (LOW_GAP, LOW_GAP) } else { (14.0, 14.0 - 4.0 * t) };
-    let bottom_h = if low { bottom_h - divider_h } else { bottom_h };
+    // A theme that hides the divider gets its own tighter gap: the spare line's space otherwise
+    // reads as a hole between the navigation and the playlists, and grows with the window.
+    let (above, below) = if low { (LOW_GAP, LOW_GAP) } else if lowell { (6.0, 2.0 * (1.0 - t)) } else { (14.0, 14.0 - 4.0 * t) };
+    let bottom_h = if low && !lowell { bottom_h - divider_h } else { bottom_h };
 
     ui.add_space(above);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     // With nothing under it, the one above Settings is enough.
-    if !item.hide_divider && (app.logged_in || asks) {
+    if !lowell && !item.hide_divider && (app.logged_in || asks) {
         ui.painter().rect_filled(line, 0.0, theme::glass(0.08));
     }
     ui.add_space(below);
@@ -881,11 +893,16 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             return;
         }
         // No room for the heading either: nothing, rather than a heading under Settings.
-        if list_h < 20.0 * (1.0 - t) + ui.spacing().item_spacing.y {
+        let head_h = if lowell && item.playlists_plus {
+            lerp(16.0..=44.0, t)
+        } else {
+            (if lowell { 16.0 } else { 20.0 }) * (1.0 - t)
+        };
+        if list_h < head_h + ui.spacing().item_spacing.y {
             return;
         }
         // The heading folds away with the labels.
-        let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0 * (1.0 - t)), Sense::hover());
+        let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), head_h), Sense::hover());
         if a > 0.0 {
             let label = match item.playlists_label.as_str() {
                 "" | "PLAYLISTS" => crate::i18n::upper(crate::tr!("nav-playlists")),
@@ -893,16 +910,26 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
                 custom => custom.to_owned(),
             };
             ui.painter().text(head.left_top(), Align2::LEFT_TOP, label, theme::semibold(11.5), theme::with_alpha(theme::text_faint(), a));
-            if item.playlists_plus && !collapsed {
-                let plus = Rect::from_center_size(pos2(head.right() - 10.0, head.top() + 7.0), Vec2::splat(22.0));
-                let resp = named(ui.interact(plus, ui.scope_id().with("new-playlist"), Sense::click()), crate::tr!("ui-new-playlist")).on_hover_text(crate::tr!("ui-new-playlist")).on_hover_cursor(egui::CursorIcon::PointingHand);
-                let color = if resp.hovered() { theme::text() } else { theme::text_faint() };
-                let stroke = egui::Stroke::new(1.6, theme::with_alpha(color, a));
-                ui.painter().line_segment([plus.center() - vec2(6.0, 0.0), plus.center() + vec2(6.0, 0.0)], stroke);
-                ui.painter().line_segment([plus.center() - vec2(0.0, 6.0), plus.center() + vec2(0.0, 6.0)], stroke);
-                if resp.clicked() {
-                    app.actions.push(Action::NewPlaylist(Vec::new()));
-                }
+        }
+        if item.playlists_plus && (lowell || (a > 0.0 && !collapsed)) {
+            let expanded = pos2(head.right() - 10.0, head.top() + 7.0);
+            let center = if lowell { pos2(lerp(expanded.x..=head.center().x, t * t), lerp(expanded.y..=head.center().y, t)) } else { expanded };
+            let size = if lowell { lerp(22.0..=36.0, t) } else { 22.0 };
+            let plus = Rect::from_center_size(center, Vec2::splat(size));
+            let label = crate::tr!("ui-new-playlist");
+            let resp = named(ui.interact(plus, ui.scope_id().with("new-playlist"), Sense::click()), label)
+                .on_hover_text(label)
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let color = if resp.hovered() { theme::text() } else { theme::text_faint() };
+            if lowell && resp.hovered() {
+                ui.painter().rect_filled(plus, 7.0, theme::glass(0.08));
+            }
+            widgets::focus_ring(ui, &resp, plus, 7.0);
+            let stroke = egui::Stroke::new(1.6, theme::with_alpha(color, if lowell { 1.0 } else { a }));
+            ui.painter().line_segment([center - vec2(6.0, 0.0), center + vec2(6.0, 0.0)], stroke);
+            ui.painter().line_segment([center - vec2(0.0, 6.0), center + vec2(0.0, 6.0)], stroke);
+            if resp.clicked() {
+                app.actions.push(Action::NewPlaylist(Vec::new()));
             }
         }
         // No taller than the room left, however low the window.
@@ -1030,7 +1057,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             }
         });
     });
-    if !item.hide_divider && !low {
+    if !lowell && !item.hide_divider && !low {
         ui.add_space(8.0);
         let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
         ui.painter().rect_filled(line, 0.0, theme::glass(0.08));
@@ -1038,7 +1065,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     }
     let mut restart = false;
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-        nav(ui, icon::SETTINGS, crate::tr!("settings-title"), Page::Settings, app.settings_open, &mut go_to);
+        if !lowell { nav(ui, icon::SETTINGS, crate::tr!("settings-title"), Page::Settings, app.settings_open, &mut go_to); }
         if transferring {
             super::transfer::sidebar_card(app, ui, collapsed, a, icon_x);
         }
@@ -1110,10 +1137,11 @@ pub fn sidebar_resize_settle(app: &App, ctx: &egui::Context) {
 /// puts back the theme's. `drawn` is the sidebar as painted, inside the panel's outer
 /// margin (a floating sidebar's gap), and the sidebar is on the left in every language.
 pub fn sidebar_resize_handle(app: &mut App, ctx: &egui::Context, drawn: Rect) {
+    let lowell = app.look().id == "lowell-green";
     let x = drawn.right();
     // Inside the sidebar, so it takes nothing from the page, and clear of the title bar's
     // row, which moves the window.
-    let edge = Rect::from_min_max(pos2(x - 6.0, drawn.top() + super::titlebar::HEIGHT), pos2(x, drawn.bottom()));
+    let edge = Rect::from_min_max(pos2(x - 6.0, drawn.top() + super::titlebar::HEIGHT), pos2(x + if lowell { 5.0 } else { 0.0 }, drawn.bottom()));
     egui::Area::new(egui::Id::unique("sidebar-resize")).order(egui::Order::Middle).fixed_pos(edge.min).show(ctx, |ui| {
         let resp = ui.allocate_rect(edge, Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
         let resp = named(resp, crate::tr!("nav-resize-sidebar"));
@@ -1125,7 +1153,7 @@ pub fn sidebar_resize_handle(app: &mut App, ctx: &egui::Context, drawn: Rect) {
         if resp.drag_started()
             && let Some(p) = ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos())
         {
-            ctx.data_mut(|d| d.insert_temp(grab, Grab { off: (p.x - x).clamp(-6.0, 0.0), from: p.x, last: p.x, ..Grab::default() }));
+            ctx.data_mut(|d| d.insert_temp(grab, Grab { off: (p.x - x).clamp(-6.0, if lowell { 5.0 } else { 0.0 }), from: p.x, last: p.x, ..Grab::default() }));
         }
         // The release frame's move counts too, up to where it was let go.
         let released = resp.drag_stopped().then(|| ctx.input(|i| i.events.iter().rev().find_map(|e| match e {
@@ -1142,7 +1170,19 @@ pub fn sidebar_resize_handle(app: &mut App, ctx: &egui::Context, drawn: Rect) {
             g.last = p.x;
             let now = sidebar_w(app, ctx);
             let w = now + (p.x - g.off - x);
-            if step && g.changed {
+            if lowell && step {
+                // Absolute position keeps the grip usable after the panel snaps shut.
+                let requested = p.x - g.off - drawn.left() + 14.0;
+                let folded = is_rail(app);
+                if !folded && requested <= 157.0 {
+                    app.sidebar_collapsed = !app.look().app.nav_item.rail;
+                } else if requested >= 177.0 {
+                    app.sidebar_collapsed = app.look().app.nav_item.rail;
+                    set_sidebar_w(requested);
+                    g.changed = true;
+                }
+                ctx.request_repaint();
+            } else if step && g.changed {
                 // Its width now, capped or not: where the pointer is once the room opens.
                 set_sidebar_w(w);
             } else if step && (w.clamp(SIDEBAR_RANGE.0, SIDEBAR_RANGE.1) - now).abs() > 0.1 {
@@ -1164,7 +1204,7 @@ pub fn sidebar_resize_handle(app: &mut App, ctx: &egui::Context, drawn: Rect) {
             save_sidebar_w(app);
         }
         if resp.double_clicked() {
-            forget_sidebar_w(app);
+            if lowell { app.sidebar_collapsed = !app.sidebar_collapsed; } else { forget_sidebar_w(app); }
         }
         // A line where the edge will go, under the pointer, as Up next's edge shows.
         let shown = theme::anim_bool(ctx, "sidebar-resize-hover", resp.hovered() || resp.dragged(), 0.12);
@@ -1343,7 +1383,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
             app.nav_forward();
         }
-        if refresh_button(ui).clicked() {
+        if app.look().id != "lowell-green" && refresh_button(ui).clicked() {
             app.refresh();
         }
         if show_logo && cfg!(target_os = "macos") {
@@ -1362,7 +1402,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
             reserve,
             (narrowest, sl.max_px),
             tb.capsule_px,
-            app.centered_search_bar,
+            app.centered_search_bar && app.look().id != "lowell-green",
         );
         if lead > 0.0 {
             ui.add_space(lead);
@@ -1573,9 +1613,10 @@ pub fn suggestions(app: &mut App, ctx: &egui::Context) {
         app.search_menu = false;
         return;
     }
+    let lowell = app.look().id == "lowell-green";
     let sl = &app.look().app.search_look;
     // Attached, or sliding in from a little above.
-    let gap = if sl.attached { 0.0 } else { 6.0 - 6.0 * (1.0 - t) };
+    let gap = if sl.attached { 0.0 } else if lowell {4.0*t} else {6.0*t};
     if sl.drop_grow && t < 1.0 {
         // Grows down from the box, about its top edge.
         let top = rect.left_bottom().to_vec2() + vec2(0.0, gap);
@@ -1615,6 +1656,9 @@ pub fn suggestions(app: &mut App, ctx: &egui::Context) {
                     // list would be pushed up over the box, hiding what's typed. The rest scrolls.
                     let room = (ctx.content_rect().bottom() - rect.bottom() - gap - 20.0).max(80.0);
                     // The area is only as tall as last frame (at first egui's default 400): let it grow.
+                    let recents = lowell && app.search_text.trim().is_empty() && app.suggestions.1.iter().any(|s|s.forget.is_some());
+                    if lowell { ui.spacing_mut().item_spacing.y = 5.0; }
+                    let room = if recents { room.clamp(38.0, 192.0) } else { room };
                     ui.set_max_height(room);
                     // The row picked with the arrow keys scrolls into view, once each time it
                     // moves or the room for the list changes.
@@ -1637,6 +1681,8 @@ pub fn suggestions(app: &mut App, ctx: &egui::Context) {
                         let mut picked = false;
                         for (i, s) in app.suggestions.1.clone().into_iter().enumerate() {
                             let term = s.text;
+                            let row_h = if lowell {31.0} else {40.0};
+                            let inset = if lowell {14.0} else {42.0};
                             // The removed one folds away, and the rows below slide up into its place.
                             if let Some((_, at)) = app.forgetting.as_ref().filter(|(t, _)| s.forget.as_deref() == Some(t.as_str())) {
                                 let p = ((now - at) / theme::secs(0.18)).clamp(0.0, 1.0) as f32;
@@ -1644,44 +1690,52 @@ pub fn suggestions(app: &mut App, ctx: &egui::Context) {
                                 let gap = ui.spacing().item_spacing.y;
                                 // Its spacing folds away with it, so nothing jumps at the end.
                                 ui.spacing_mut().item_spacing.y = 0.0;
-                                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), (40.0 + gap) * (1.0 - e)), Sense::hover());
+                                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), (row_h + gap) * (1.0 - e)), Sense::hover());
                                 ui.spacing_mut().item_spacing.y = gap;
                                 ui.scope(|ui| {
                                     ui.set_clip_rect(r.intersect(ui.clip_rect()));
                                     ui.set_opacity(1.0 - e);
-                                    let cy = r.top() + 20.0;
-                                    icon_at(ui, pos2(r.left() + 20.0, cy), icon::HISTORY, 15.0, theme::text_dim());
-                                    suggestion_text(ui, pos2(r.left() + 42.0, cy - 9.0), &term, &app.suggestions.0, r.width() - 88.0);
+                                    let cy = r.top() + row_h*0.5;
+                                    if !lowell { icon_at(ui, pos2(r.left() + 20.0, cy), icon::HISTORY, 15.0, theme::text_dim()); }
+                                    suggestion_text(ui, pos2(r.left() + inset, cy - 9.0), &term, &app.suggestions.0, r.width() - 88.0);
                                 });
                                 ui.ctx().request_repaint();
                                 continue;
                             }
-                            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+                            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
                             let resp = named(resp, &term).on_hover_cursor(egui::CursorIcon::PointingHand);
                             let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.contains_pointer() || app.suggest_sel == Some(i), 0.1);
                             if follow == Some(i) {
                                 resp.scroll_to_me(None);
                             }
-                            ui.painter().rect_filled(r, sl.item_radius, theme::glass(0.08 * h));
+                            ui.painter().rect_filled(r, sl.item_radius, theme::glass((if lowell {0.055} else {0.08}) * h));
                             let glyph = if s.forget.is_some() { icon::HISTORY } else { icon::SEARCH };
-                            icon_at(ui, pos2(r.left() + 20.0, r.center().y), glyph, 15.0, theme::text_dim());
-                            let room = if s.forget.is_some() { 88.0 } else { 52.0 };
-                            suggestion_text(ui, pos2(r.left() + 42.0, r.center().y - 9.0), &term, &app.suggestions.0, r.width() - room);
+                            if !lowell { icon_at(ui, pos2(r.left() + 20.0, r.center().y), glyph, 15.0, theme::text_dim()); }
+                            let room = if lowell { if s.forget.is_some() {52.0} else {26.0} } else if s.forget.is_some() { 88.0 } else { 52.0 };
+                            suggestion_text(ui, pos2(r.left() + inset, r.center().y - 9.0), &term, &app.suggestions.0, r.width() - room);
                             // A past search can be removed from the account's history, or
                             // signed out from this computer's.
                             if let Some(token) = s.forget {
-                                let x = Rect::from_center_size(pos2(r.right() - 22.0, r.center().y), Vec2::splat(30.0));
+                                let x = Rect::from_center_size(pos2(r.right() - if lowell {18.0} else {22.0}, r.center().y), Vec2::splat(30.0));
                                 let xr = named(ui.interact(x, resp.id.with("forget"), Sense::click()), crate::tr!("nav-remove-recent-search"))
                                     .on_hover_text(crate::tr!("ui-remove"))
                                     .on_hover_cursor(egui::CursorIcon::PointingHand);
                                 let xh = theme::anim_bool(ui.ctx(), xr.id.with("h"), xr.hovered(), 0.1);
+                                if lowell {
+                                    let vis = h.max(xh);
+                                    if vis > 0.0 {
+                                        ui.painter().circle_filled(x.center(),11.0,theme::glass((0.075+0.08*xh)*vis));
+                                        icon_at(ui,x.center(),icon::X,14.0,theme::with_alpha(Color32::WHITE,vis));
+                                    }
+                                } else {
                                 if xh > 0.0 {
                                     ui.painter().circle_filled(x.center(), 15.0, theme::glass(0.12 * xh));
                                 }
                                 icon_at(ui, x.center(), icon::TRASH_2, 15.0, theme::lerp_color(theme::text_dim(), theme::text(), xh));
+                                }
                                 // On the press, and one per press: the next row's button slides
                                 // under the held pointer.
-                                if pick(&xr) && !app.forget_held {
+                                if pick(&xr) && (!lowell || h > 0.1) && !app.forget_held {
                                     app.forget_held = true;
                                     // One still folding away is done.
                                     if let Some((t, _)) = app.forgetting.take() {
@@ -1863,9 +1917,10 @@ fn suggestion_text(ui: &Ui, pos: Pos2, text: &str, typed: &str, width: f32) {
     let n = text.chars().zip(typed.chars()).take_while(|(a, b)| a.to_lowercase().eq(b.to_lowercase())).count();
     let split = if n == typed.chars().count() { text.char_indices().nth(n).map_or(text.len(), |(i, _)| i) } else { 0 };
     let (bold, rest) = text.split_at(split);
+    let compact = crate::preset::active().id == "lowell-green";
     let mut job = egui::text::LayoutJob::default();
-    job.append(bold, 0.0, egui::TextFormat { font_id: theme::semibold(15.0), color: theme::text(), ..Default::default() });
-    job.append(rest, 0.0, egui::TextFormat { font_id: theme::regular(15.0), color: theme::text_dim(), ..Default::default() });
+    job.append(bold, 0.0, egui::TextFormat { font_id: theme::semibold(if compact {13.0} else {15.0}), color: theme::text(), ..Default::default() });
+    job.append(rest, 0.0, egui::TextFormat { font_id: theme::regular(if compact {13.0} else {15.0}), color: if compact {theme::text()} else {theme::text_dim()}, ..Default::default() });
     job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(10.0));
     let g = ui.fonts_mut(|f| f.layout_job(job));
     widgets::galley_tipped(ui, pos, g, theme::text(), text);
@@ -2229,12 +2284,14 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     }
 
     // Progress line along the top edge; thickens with a knob on hover.
-    let above = look.chrome.progress_at == crate::preset::ProgressAt::AboveTransport;
+    let lowell = look.id == "lowell-green";
+    let stacked = lowell && full.width() >= 740.0;
+    let above = stacked || look.chrome.progress_at == crate::preset::ProgressAt::AboveTransport;
     // Over the transport, as wide as a third of the bar.
     let track_rect = if above { Rect::from_center_size(pos2(full.center().x + look.chrome.transport_shift + look.chrome.transport_shift_frac * full.width(), track_rect.center().y), vec2(look.chrome.progress_width_frac.map_or((full.width() * 0.34).clamp(220.0, 520.0), |f| (full.width() * f).max(160.0)), track_rect.height())) } else { track_rect };
     // The time sits over the line, the line coming down to make room.
     let time_over = above && look.chrome.time_at == crate::preset::TimeAt::AboveProgress;
-    let edge_y = if time_over { track_rect.top() + 24.0 } else if above { track_rect.top() + 7.0 } else if at_bottom { track_rect.bottom() - progress_px } else { track_rect.top() };
+    let edge_y = if stacked { full.bottom() - 16.0 } else if time_over { track_rect.top() + 24.0 } else if above { track_rect.top() + 7.0 } else if at_bottom { track_rect.bottom() - progress_px } else { track_rect.top() };
     // The bar's clip would cut a target centred on a line along its edge: those grow inward.
     let bar_hit = if above {
         Rect::from_min_size(pos2(track_rect.left(), edge_y - 6.0), vec2(track_rect.width(), 14.0))
@@ -2253,7 +2310,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // narrow window's queue floats over it.
     let knob_at = pos2(track_rect.left() + track_rect.width() * if total > 0.0 { pos / total } else { 0.0 }, edge_y + progress_px / 2.0);
     let knob_rect = Rect::from_center_size(knob_at, chrome.progress_thumb_pill.map_or(Vec2::splat(2.0 * chrome.progress_thumb_px), |[w, h]| vec2(w, h)));
-    let always = progress_thumb && app.seek_knob_always && total > 0.0 && !app.queue_float.is_some_and(|q| q.intersects(knob_rect));
+    let always = !lowell && progress_thumb && app.seek_knob_always && total > 0.0 && !app.queue_float.is_some_and(|q| q.intersects(knob_rect));
     let knob_resp = always.then(|| {
         let knob = egui::Area::new(ui.scope_id().with("seek-knob-hit")).order(egui::Order::Middle).constrain(false).fixed_pos(knob_rect.min).show(ui.ctx(), |ui| ui.allocate_rect(knob_rect, Sense::click_and_drag()));
         ui.ctx().move_to_top(knob.response.layer_id);
@@ -2537,7 +2594,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let (tight, compact_vol, time_fits) = room_at(song_end);
     let half = transport_half(tight, fold, spread);
     let mid = transport_at(fold).2;
-    let show_time = time_fits && !time_under && chrome.time_at != crate::preset::TimeAt::AboveProgress;
+    let show_time = !stacked && time_fits && !time_under && chrome.time_at != crate::preset::TimeAt::AboveProgress;
     // In a narrow window the thumbs-down folds into the song's menu (Dislike is there too)
     // rather than leave the title a few points: it was cut to "…" at the smallest size. Only
     // with the song on the left, where the room depends on the window's width alone. A disliked
@@ -2765,7 +2822,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             };
             let lh = theme::anim_bool(ui.ctx(), lresp.id.with("h"), lresp.hovered(), 0.15);
             let pop = theme::anim_bool(ui.ctx(), ("liked", &t.id), liked, 0.3);
-            ui.painter().circle_filled(lpos, 18.0, theme::glass(0.1 * lh));
+            if !lowell { ui.painter().circle_filled(lpos, 18.0, theme::glass(0.1 * lh)); }
             let rating_size = 19.0;
             let size = rating_size * (1.0 + (chrome.like_hover_scale - 1.0) * lh) * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
             // Hidden at rest in some themes, there as soon as the pointer's on the song, and a liked song always shows it.
@@ -2773,7 +2830,9 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             let like_a = theme::anim_bool(ui.ctx(), lresp.id.with("show"), show_like, 0.15);
             let idle = theme::lerp_color(theme::text_dim(), theme::text(), lh);
             let outline = theme::with_alpha(theme::lerp_color(idle, theme::RED, pop), like_a);
-            if like_a > 0.0 {
+            if lowell && like_a > 0.0 {
+                super::vector::paint(ui, "like", lpos, 18.0, if liked { app.accent_color() } else { idle });
+            } else if like_a > 0.0 {
                 super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::with_alpha(theme::RED, like_a), gesture.progress);
             }
             if gesture.hint {
@@ -2788,7 +2847,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             // Hidden at rest with the heart in the same themes; kept while its menu is open.
             let kid = ui.scope_id().with("song-more");
             let open_id = kid.with("open");
-            if !chrome.like_on_hover || on_song || ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false)) {
+            if !lowell && !chrome.like_on_hover || on_song || ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false)) {
                 let more = widgets::more_button(ui, kr, kid, crate::tr!("ui-song-options")).on_hover_text(crate::tr!("ui-song-options"));
                 // Up from the bar: below it is the window's edge.
                 widgets::menu_popup(&more).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).align(egui::RectAlign::TOP_START).show(|ui| bar_song_menu(app, ui, t, liked, remove.as_ref()));
@@ -2805,7 +2864,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let accent = app.accent_color();
     // Active dots stay inside a short bar, clear of a progress line along its bottom.
     let dot_floor = full.bottom() - 5.0 - if at_bottom { progress_px } else { 0.0 };
-    let center = pos2(if song_middle { left_transport_x(fold) } else { mid + shift }, cy) + vec2(0.0, if time_under { -9.0 } else if time_over { 12.0 } else { 0.0 });
+    let center = pos2(if song_middle { left_transport_x(fold) } else { mid + shift }, cy) + vec2(0.0, if stacked { -9.0 } else if time_under { -9.0 } else if time_over { 12.0 } else { 0.0 });
     let ctl = |ui: &mut Ui, dx: f32, glyph: char, name: &str, active: bool, size: f32| -> bool {
         let r = transport_button(center, dx, size, spread);
         let size = size * spread[1];
@@ -2880,6 +2939,13 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             egui::epaint::PathStroke::new(2.5, glyph),
         )));
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    } else if lowell {
+        let name = if morph > 0.5 { "pause" } else { "play" };
+        let px = (21.0 + 2.0 * ph) * (0.8 + 0.2 * (2.0*morph-1.0).abs());
+        if !super::vector::paint(ui, name, center, px, glyph) {
+            if morph > 0.5 { widgets::pause_bars(ui, center, 9.5, glyph); }
+            else { widgets::play_triangle(ui, center, 10.0, glyph); }
+        }
     } else if morph > 0.5 {
         widgets::pause_bars(ui, center, 8.0 * (2.0 * morph - 1.0).max(0.4), glyph);
     } else {
@@ -2888,7 +2954,12 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     if presp.clicked() {
         app.toggle();
     }
-    if time_under
+    if stacked {
+        let y = edge_y + progress_px * 0.5;
+        let ink = theme::text_dim();
+        ui.painter().text(pos2(track_rect.left()-8.0,y), egui::Align2::RIGHT_CENTER, super::fmt_time(pos as u32), theme::regular(11.0), ink);
+        ui.painter().text(pos2(track_rect.right()+8.0,y), egui::Align2::LEFT_CENTER, super::fmt_time(total as u32), theme::regular(11.0), ink);
+    } else if time_under
         && let Some(g) = time_g.clone()
     {
         let at = pos2(center.x - g.size().x / 2.0, center.y + 21.0);
@@ -2906,7 +2977,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     }
 
     // Right: time, volume, lyrics, queue, expand
-    let mut rx = row.right();
+    let mut rx = row.right() - if lowell {130.0} else {0.0};
     let size = 18.0 * bar_scale;
     // The button is the icon's size plus 16: centred, whatever the theme scales it to. No
     // wider than the step to the next, so a big icon doesn't take the next one's clicks.
@@ -2923,10 +2994,10 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         resp
     };
     // Right to left: now playing keeps the corner (as in YouTube Music), the mini player next to it.
-    if right_btn(ui, if app.np_open { icon::CHEVRON_DOWN } else { icon::CHEVRON_UP }, crate::tr!("ui-now-playing"), app.np_open).clicked() {
+    if !lowell && right_btn(ui, if app.np_open { icon::CHEVRON_DOWN } else { icon::CHEVRON_UP }, crate::tr!("ui-now-playing"), app.np_open).clicked() {
         app.actions.push(Action::OpenNowPlaying(!app.np_open));
     }
-    if fold < 2 && right_btn(ui, icon::PICTURE_IN_PICTURE, crate::tr!("ui-mini-shortcut"), false).clicked() {
+    if (fold < 2 || (lowell && full.width() >= 840.0)) && right_btn(ui, icon::PICTURE_IN_PICTURE, crate::tr!("ui-mini-shortcut"), false).clicked() {
         app.actions.push(Action::Mini(true));
     }
     if fold < 6 && right_btn(ui, icon::LIST_MUSIC, &crate::tr!("player-with-shortcut", action = crate::tr!("ui-queue"), key = "Q"), app.queue_shown()).clicked() {
@@ -2940,7 +3011,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // Where the music plays: network speakers' kind, its name saying which, lit only while
     // the music goes (or is on its way) to them. Not found yet, or let go of while nothing
     // plays, they're only what's picked. A phone that plays, or is about to, comes before both.
-    if fold < 1 {
+    if !lowell && fold < 1 {
         use super::aerilink::PhoneIs;
         let phone = app.phone_place();
         let kind = app.destination.kind();
@@ -2992,6 +3063,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // Volume: a slider beside its icon, or in a narrow window the icon alone with the
     // slider in a small popup above it while the pointer is over either. A theme that
     // hides the volume hides only the slider in the bar: the icon and its popup stay.
+    if lowell { rx = row.right(); }
     let vol = app.audio.volume();
     let vi = if compact_vol {
         Rect::from_center_size(pos2(rx - 16.0, cy), Vec2::splat(32.0))
@@ -3040,6 +3112,14 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
 
 /// The playing song's menu in the player bar, with Now playing's sleep timer row too.
 fn bar_song_menu(app: &mut App, ui: &mut Ui, t: &crate::model::Track, liked: bool, remove: Option<&widgets::PlaylistRemove>) {
+    if app.look().id == "lowell-green" {
+            if ui.button(crate::tr!("ui-now-playing")).clicked() {app.actions.push(Action::OpenNowPlaying(!app.np_open));ui.close();}
+            if ui.button(crate::tr!("ui-mini-shortcut")).clicked() {app.actions.push(Action::Mini(true));ui.close();}
+            let out = ui.button(crate::tr!("settings-output-device"));
+            let popup = widgets::menu_popup(&out);
+            super::pages::play_on_menu(app, out.clicked(), popup, 320.0);
+        widgets::menu_divider(ui);
+    }
     widgets::song_menu(ui, t, None, liked, remove, None, &mut app.actions);
     // Not in a jam: pausing would pause everyone in it.
     if !app.jam.active() {
@@ -3088,7 +3168,7 @@ pub(super) fn volume_slider(app: &mut App, ui: &mut Ui, slider: Rect, salt: &str
     let accent = app.accent_color();
     let (rest, full) = if app.look().app.accent_controls || app.accent_controls { (accent, accent) } else { (theme::text_dim(), theme::text()) };
     ui.painter().rect_filled(fill, 2.0, theme::lerp_color(rest, full, vh));
-    ui.painter().circle_filled(pos2(fill.right(), track_r.center().y), 2.0 + 4.5 * vh, full);
+    ui.painter().circle_filled(pos2(fill.right(), track_r.center().y), if app.look().id == "lowell-green" { 6.0 * vh } else { 2.0 + 4.5 * vh }, full);
     if let Some(p) = vresp.interact_pointer_pos()
         && (vresp.dragged() || vresp.clicked())
     {

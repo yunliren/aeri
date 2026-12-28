@@ -1,0 +1,157 @@
+{
+  "id": "lowell-green",
+  "name": "Lowell Green",
+  "creators": [
+    "lowell"
+  ],
+  "blurb": "Two-row player \u00b7 dark",
+  "source": "Local",
+  "accent": "#1ed760",
+  "background": {
+    "mode": "solid",
+    "solid": "#000000"
+  },
+  "lyrics": {
+    "rem": 16,
+    "opacity_transition": {
+      "secs": 0.195
+    },
+    "blur_transition": {
+      "secs": 0.35
+    }
+  },
+  "cover": {
+    "radius": 12,
+    "shadow": 0.55,
+    "shadow_blur": 60
+  },
+  "now_playing": {
+    "title_align": "left",
+    "title_px": 28,
+    "artist_px": 17
+  },
+  "chrome": {
+    "bar_layout": "song_left",
+    "bar_height": 86,
+    "bar_pad": [
+      22,
+      0
+    ],
+    "bar_color": "#000000",
+    "bar_radius": 0,
+    "progress_at": "top",
+    "progress_width_frac": 0.275,
+    "progress_px": 4,
+    "progress_radius": 2,
+    "progress_thumb": true,
+    "progress_color": "#1ed760",
+    "progress_alpha": 1,
+    "progress_track": 0.22,
+    "play_button": "accent",
+    "play_scale": 0.87,
+    "volume_on_hover": false,
+    "bar_title_weight": "bold",
+    "bar_byline_alpha": 0.75,
+    "bar_title_px": 13,
+    "bar_byline_px": 12
+  },
+  "app": {
+    "page_bg": "solid",
+    "sidebar": "floating",
+    "sidebar_alpha": 0.95,
+    "bar_alpha": 1,
+    "bar_border": false,
+    "card_radius": 12,
+    "thumb_radius": 8,
+    "panel_radius": 16,
+    "search_radius": 20,
+    "nav_item": {
+      "radius": 10,
+      "height": 44,
+      "selected": 0.17,
+      "width": 184,
+      "rail_px": 86,
+      "rail_height": 44,
+      "rail_labels": false
+    },
+    "icons": {
+      "previous": {
+        "view": [
+          24,
+          24
+        ],
+        "d": "M2 5Q2 3 4 3Q6 3 6 5V19Q6 21 4 21Q2 21 2 19Z M7 10L18 3Q22 1 22 6V18Q22 23 18 21L7 14Q4 12 7 10Z"
+      },
+      "next": {
+        "view": [
+          24,
+          24
+        ],
+        "d": "M2 5Q2 3 4 3Q6 3 6 5V19Q6 21 4 21Q2 21 2 19Z M7 10L18 3Q22 1 22 6V18Q22 23 18 21L7 14Q4 12 7 10Z",
+        "flip": true
+      },
+      "like": {
+        "view": [
+          24,
+          24
+        ],
+        "d": "M1 10H5V22H1Z M7 10L12 2C13 0 16 1 16 4L15 9H21Q24 9 23 12L20 21Q19 22 18 22H7Z"
+      },
+      "play": {
+        "view": [
+          24,
+          24
+        ],
+        "d": "M4 4Q4 0 8 2L22 10Q24 12 22 14L8 22Q4 24 4 20Z"
+      },
+      "pause": {
+        "view": [
+          24,
+          24
+        ],
+        "d": "M3 4Q3 2 5 2H8Q10 2 10 4V20Q10 22 8 22H5Q3 22 3 20Z M14 4Q14 2 16 2H19Q21 2 21 4V20Q21 22 19 22H16Q14 22 14 20Z"
+      }
+    },
+    "search_look": {
+      "max_px": 360,
+      "height": 36,
+      "color": "#292929",
+      "open_color": "#333333",
+      "drop_radius": 14,
+      "item_radius": 7,
+      "drop_ring": 0,
+      "drop_alpha": 1,
+      "focus_ring": 0
+    },
+    "heading_px": 20,
+    "chip_radius": 18,
+    "chip_look": {
+      "height": 32,
+      "fill": 0.09,
+      "weight": "semibold"
+    },
+    "card_look": {
+      "title_px": 13,
+      "title_weight": "semibold",
+      "subtitle_alpha": 0.7
+    },
+    "sidebar_border": 0.1,
+    "menu_color": "#292929",
+    "menu_radius": 13,
+    "menu_border": 0.035,
+    "menu_look": {
+      "row_px": 34,
+      "hover": 0.065,
+      "alpha": 1,
+      "row_radius": 7,
+      "shadow": [
+        0,
+        6,
+        0.3
+      ],
+      "separator": 0.08
+    },
+    "search_alpha": 1,
+    "search_border": 0
+  }
+}

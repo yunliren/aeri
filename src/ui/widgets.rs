@@ -584,6 +584,11 @@ pub fn icon_at(ui: &Ui, center: Pos2, glyph: char, size: f32, color: Color32) {
 /// Heart drawn from its parametric curve: an outline, filled by `fill` (0..1). The
 /// icon font only has the outline, and a liked song needs to read at a glance.
 pub fn heart(ui: &Ui, center: Pos2, size: f32, fill: f32, outline: Color32, fill_color: Color32) {
+    if crate::preset::active().id == "lowell-green" {
+        let accent = ui.ctx().data(|d| d.get_temp::<Color32>(egui::Id::unique("accent"))).unwrap_or(Color32::from_rgb(30,215,96));
+        let on = if fill_color == theme::RED { accent } else { fill_color };
+        if super::vector::paint(ui,"like",center,size,theme::lerp_color(outline,on,fill.clamp(0.0,1.0))) { return; }
+    }
     if fill > 0.0 {
         super::vector::heart(ui, center, size, true, theme::with_alpha(fill_color, fill * fill_color.a() as f32 / 255.0));
     }
@@ -1368,7 +1373,8 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<Side>, a
 /// [`card`] with an explicit image size (`size.x × size.y`), using 16:9 framing when `wide`.
 pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pin: Option<Side>, acts: &mut Vec<Action>) {
     let (width, img_h) = (size.x, size.y);
-    let height = img_h + 58.0;
+    let compact_card = crate::preset::active().id == "lowell-green" && width < 140.0;
+    let height = img_h + if compact_card { 46.0 } else { 58.0 };
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     if !ui.is_rect_visible(rect) {
         return;
@@ -1382,6 +1388,8 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
     // The whole picture lifting on hover, inside the space it's been given.
     let press = if resp.is_pointer_button_down_on() { look.controls.press_cards } else { 1.0 };
     let img = Rect::from_center_size(rect.min + size / 2.0 - vec2(0.0, cl.lift_px * h), size * ((1.0 + (cl.hover_scale - 1.0) * h) * press));
+    let wide = wide || (compact_card && matches!(&c.target, Target::Song(t) if t.has_video()));
+    let img = if compact_card && wide { Rect::from_center_size(img.center(), vec2(img.width(),img.width()*0.5625)) } else { img };
     let radius = if c.round { img_h / 2.0 } else { theme::card_radius().min(img_h / 2.0) };
     if let Some([y, blur, a]) = cl.shadow.filter(|_| cl.shadow_rest || h > 0.0) {
         soft_shadow(ui, img.translate(vec2(0.0, y)), radius, blur, if cl.shadow_rest { a } else { a * h });
@@ -1457,7 +1465,7 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
         play_hit = p.clicked();
     }
     let tcolor = theme::text();
-    let title = galley_wrapped(ui, &c.title, theme::weighted(cl.title_weight, cl.title_px), tcolor, width, 2);
+    let title = galley_wrapped(ui, &c.title, theme::weighted(cl.title_weight, cl.title_px), tcolor, width, if compact_card { 1 } else { 2 });
     let title_h = title.size().y;
     let title_pos = pos2(rect.left(), img.bottom() + 10.0);
     galley_tipped(ui, title_pos, title, tcolor, &c.title);
@@ -1467,12 +1475,23 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
     if mark_w > 0.0 {
         download_mark(ui, rect.left(), sub_y + 8.0, 1.0);
     }
+    let behavior = if matches!(c.target, Target::Song(_)) { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+    let mut menu_clicked = false;
+    if compact_card {
+        let artist = match &c.target {
+            Target::Song(t) => t.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
+            _ => String::new(),
+        };
+        let text = if artist.is_empty() { c.subtitle.split_once(" • ").map_or(c.subtitle.as_str(), |(_,tail)|tail) } else { &artist };
+        linked_text(ui, pos2(rect.left()+mark_w,sub_y-2.0), text, &c.links, theme::regular(12.0), theme::text_dim(), width-mark_w, acts);
+    } else {
     linked_text(ui, pos2(rect.left() + mark_w, sub_y), &c.subtitle, &c.links, theme::regular(13.0), theme::with_alpha(theme::text_dim(), cl.subtitle_alpha), width - 36.0 - mark_w, acts);
     // On the subtitle line, whose width leaves room for it, so a two-line title never sits under it.
     let more_rect = Rect::from_center_size(pos2(rect.right() - 16.0, sub_y + 8.0), Vec2::splat(30.0));
     let more = more_button(ui, more_rect, resp.id.with("more"), crate::tr!("ui-options"));
-    let behavior = if matches!(c.target, Target::Song(_)) { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+    menu_clicked = more.clicked();
     menu_popup(&more).close_behavior(behavior).show(|ui| card_menu_contents(ui, c, liked, pin, acts));
+    }
     // Right-click anywhere on the card opens the same menu, even on the play button,
     // a linked name or ⋮, which take the click themselves.
     right_click_menu(&resp).close_behavior(behavior).show(|ui| card_menu_contents(ui, c, liked, pin, acts));
@@ -1483,7 +1502,7 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
             Target::Song(t) => acts.push(Action::Open(Target::Song(t.clone()))),
             t => acts.push(Action::PlayCollection(t.clone(), false)),
         }
-    } else if resp.clicked() && !more.clicked() {
+    } else if resp.clicked() && !menu_clicked {
         acts.push(Action::Open(c.target.clone()));
     }
 }
@@ -2228,6 +2247,7 @@ pub fn active_state(ui: &Ui, target: &Target) -> Option<bool> {
 
 /// Round button glyph: pause bars while `active` is playing, otherwise a play triangle.
 pub fn play_pause_glyph(ui: &Ui, center: Pos2, r: f32, color: Color32, playing: bool) {
+    if crate::preset::active().id == "lowell-green" && super::vector::paint(ui, if playing { "pause" } else { "play" }, center, r * 2.15, color) { return; }
     if playing {
         for dx in [-0.45, 0.45] {
             let bar = Rect::from_center_size(center + vec2(dx * r, 0.0), vec2(r * 0.42, r * 1.7));
@@ -2241,6 +2261,7 @@ pub fn play_pause_glyph(ui: &Ui, center: Pos2, r: f32, color: Color32, playing: 
 /// A play triangle `r` tall each way from `center`, with its centroid (not its box) there,
 /// so in a round button it looks centred rather than leaning left.
 pub fn play_triangle(ui: &Ui, center: Pos2, r: f32, color: Color32) {
+    if crate::preset::active().id == "lowell-green" && super::vector::paint(ui, "play", center, r * 2.15, color) { return; }
     let pts = vec![
         center + vec2(-r * 0.6 + r / 15.0, -r),
         center + vec2(r + r / 15.0, 0.0),
@@ -2250,6 +2271,7 @@ pub fn play_triangle(ui: &Ui, center: Pos2, r: f32, color: Color32) {
 }
 
 pub fn pause_bars(ui: &Ui, center: Pos2, r: f32, color: Color32) {
+    if crate::preset::active().id == "lowell-green" && super::vector::paint(ui, "pause", center, r * 2.15, color) { return; }
     for dx in [-r * 0.45, r * 0.45] {
         let bar = Rect::from_center_size(center + vec2(dx, 0.0), vec2(r * 0.42, r * 1.7));
         ui.painter().rect_filled(bar, 1.5, color);
