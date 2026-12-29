@@ -968,11 +968,12 @@ fn comment_row(ui: &mut Ui, st: &mut RowState<'_>, c: &Comment, thread: &str, de
     if like.clicked() {
         acts.push(Act::Like(c.id.clone(), if liked { c.unlike_action.clone() } else { c.like_action.clone() }, !liked));
     }
-    if crate::preset::active().id != "lowell-green" || !super::vector::paint(ui, "like", pos2(x+8.0,ty+9.0),15.0,col) {
-    if liked {
-        thumb_fill(ui, pos2(x + 8.0, ty + 9.0), 15.0, col);
-    }
-    icon_at(ui, pos2(x + 8.0, ty + 9.0), THUMBS_UP, 15.0, col);
+    let like_center = pos2(x + 8.0, ty + 9.0);
+    if !super::vector::lowell_like(ui, like_center, 15.0, liked, col) {
+        if liked {
+            thumb_fill(ui, like_center, 15.0, col);
+        }
+        icon_at(ui, like_center, THUMBS_UP, 15.0, col);
     }
     let lr = text_at(ui, pos2(x + 22.0, ty + 1.0), count, theme::regular(12.5), col, 80.0);
     let mut rx = lr.right() + 16.0;

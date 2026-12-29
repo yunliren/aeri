@@ -587,7 +587,10 @@ pub fn heart(ui: &Ui, center: Pos2, size: f32, fill: f32, outline: Color32, fill
     if crate::preset::active().id == "lowell-green" {
         let accent = ui.ctx().data(|d| d.get_temp::<Color32>(egui::Id::unique("accent"))).unwrap_or(Color32::from_rgb(30,215,96));
         let on = if fill_color == theme::RED { accent } else { fill_color };
-        if super::vector::paint(ui,"like",center,size,theme::lerp_color(outline,on,fill.clamp(0.0,1.0))) { return; }
+        let liked = fill >= 0.5;
+        if super::vector::lowell_like(ui, center, size, liked, if liked { on } else { outline }) {
+            return;
+        }
     }
     if fill > 0.0 {
         super::vector::heart(ui, center, size, true, theme::with_alpha(fill_color, fill * fill_color.a() as f32 / 255.0));

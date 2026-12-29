@@ -2,7 +2,7 @@
 
 A Windows fork of [Aeri](https://github.com/grapedjuice/aeri) with the Lowell Green theme and a compact desktop layout.
 
-**[Download Windows x64 installer](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-setup.exe)** · [Portable ZIP](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-portable.zip) · [Release notes and SHA-256](https://github.com/yunliren/aeri/releases/tag/lowell-0.5.1-1)
+**[Download Windows x64 installer](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-2/aeri-lowell-0.5.1-windows-x64-setup.exe)** · [Portable ZIP](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-2/aeri-lowell-0.5.1-windows-x64-portable.zip) · [Release notes and SHA-256](https://github.com/yunliren/aeri/releases/tag/lowell-0.5.1-2)
 
 Run the installer to add Aeri Lowell to the Start menu. For the portable edition, extract the ZIP and run `ytm-rs.exe`. Both editions start with Lowell Green and store settings in their own `data` folder.
 
@@ -13,7 +13,7 @@ Run the installer to add Aeri Lowell to the Start menu. For the portable edition
 - **Layout** — rounded panels, smaller cards, a left-aligned search bar, and tighter sidebar spacing.
 - **Sidebar** — drag the edge to expand or collapse it. The compact view keeps a centered **+** to create a playlist when signed in.
 - **Player** — two rows, centered controls, and a progress bar beneath them. The seek and volume handles appear on hover. Picture-in-Picture is available from the player.
-- **Icons** — filled playback and like icons shared across the main player, mini player, and track views.
+- **Icons** — filled playback icons and a thumbs-up that fills when liked, shared across the main player, mini player, and track views.
 - **Menus** — dark context menus and a compact search history list with a per-entry remove button on hover.
 
 The Windows build targets x64. See the [packaging notes](packaging/lowell/README.md) for build instructions and integration details.

@@ -2830,9 +2830,8 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             let like_a = theme::anim_bool(ui.ctx(), lresp.id.with("show"), show_like, 0.15);
             let idle = theme::lerp_color(theme::text_dim(), theme::text(), lh);
             let outline = theme::with_alpha(theme::lerp_color(idle, theme::RED, pop), like_a);
-            if lowell && like_a > 0.0 {
-                super::vector::paint(ui, "like", lpos, 18.0, if liked { app.accent_color() } else { idle });
-            } else if like_a > 0.0 {
+            let like_color = theme::with_alpha(if liked { app.accent_color() } else { idle }, like_a);
+            if like_a > 0.0 && !super::vector::lowell_like(ui, lpos, 18.0, liked, like_color) {
                 super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::with_alpha(theme::RED, like_a), gesture.progress);
             }
             if gesture.hint {

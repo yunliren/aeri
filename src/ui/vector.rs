@@ -318,6 +318,20 @@ pub fn dislike(ui: &Ui, center: Pos2, size: f32, filled: bool, color: Color32) {
     paint_icon(ui, "thumbs-down", outline, center, size, color);
 }
 
+/// Draw Lowell Green's outline or filled thumbs-up for the current rating.
+pub(super) fn lowell_like(ui: &Ui, center: Pos2, size: f32, liked: bool, color: Color32) -> bool {
+    if crate::preset::active().id != "lowell-green" {
+        return false;
+    }
+    if liked {
+        return paint(ui, "like", center, size, color);
+    }
+    // Lucide's thumbs-up outline (ISC), paired with the thumbs-down above.
+    const OUTLINE: &str = "M7 10v12 M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z";
+    lucide(ui, OUTLINE, center, size, color);
+    true
+}
+
 /// The heart's curve, x = 16 sin³ t, y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t, in a box
 /// 34 units wide with its middle at 0, y flipped for the screen.
 fn heart_curve() -> &'static [[f32; 2]] {
