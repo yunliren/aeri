@@ -1,6 +1,28 @@
+# Aeri Lowell
+
+A Windows fork of [Aeri](https://github.com/grapedjuice/aeri) with the Lowell Green theme and a compact desktop layout.
+
+**[Download for Windows x64 (portable ZIP)](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-portable.zip)** · [Release notes and SHA-256](https://github.com/yunliren/aeri/releases/tag/lowell-0.5.1-1)
+
+Extract the ZIP and run `ytm-rs.exe`. Lowell Green is selected on first launch, and settings are stored in the adjacent `data` folder.
+
+![Aeri Lowell home screen with its compact sidebar, rounded content panel, and green two-row player](docs/readme/lowell/aeri-lowell.jpg)
+
+## What changed
+
+- **Layout** — rounded panels, smaller cards, a left-aligned search bar, and tighter sidebar spacing.
+- **Sidebar** — drag the edge to expand or collapse it. The compact view keeps a centered **+** to create a playlist when signed in.
+- **Player** — two rows, centered controls, and a progress bar beneath them. The seek and volume handles appear on hover. Picture-in-Picture is available from the player.
+- **Icons** — filled playback and like icons shared across the main player, mini player, and track views.
+- **Menus** — dark context menus and a compact search history list with a per-entry remove button on hover.
+
+The Windows build targets x64. See the [packaging notes](packaging/lowell/README.md) for build instructions and integration details.
+
+---
+
 <div align="center">
   <img src="assets/icon/icon.png" alt="Aeri app icon" width="96">
-  <h1>Aeri</h1>
+  <h2>Upstream Aeri</h2>
   <p><strong>YouTube Music in a fast, native desktop app.</strong></p>
   <p>Built in Rust with egui and rodio. No Electron, no browser-based player, and around 130 MB of memory while playing.</p>
   <p>Aeri used to be called ytm-rs. This repository, the command and some file names still use that name.</p>
@@ -16,7 +38,7 @@
 
   <p>
     <a href="https://aerimusic.app/">Website</a> ·
-    <a href="https://github.com/grapedjuice/aeri/releases/latest">Download</a> ·
+    <a href="https://github.com/grapedjuice/aeri/releases/latest">Upstream downloads</a> ·
     <a href="#features">Features</a> ·
     <a href="#installation">Installation</a> ·
     <a href="#building-from-source">Build from source</a> ·
