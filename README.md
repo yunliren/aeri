@@ -2,9 +2,9 @@
 
 A Windows fork of [Aeri](https://github.com/grapedjuice/aeri) with the Lowell Green theme and a compact desktop layout.
 
-**[Download for Windows x64 (portable ZIP)](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-portable.zip)** · [Release notes and SHA-256](https://github.com/yunliren/aeri/releases/tag/lowell-0.5.1-1)
+**[Download Windows x64 installer](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-setup.exe)** · [Portable ZIP](https://github.com/yunliren/aeri/releases/download/lowell-0.5.1-1/aeri-lowell-0.5.1-windows-x64-portable.zip) · [Release notes and SHA-256](https://github.com/yunliren/aeri/releases/tag/lowell-0.5.1-1)
 
-Extract the ZIP and run `ytm-rs.exe`. Lowell Green is selected on first launch, and settings are stored in the adjacent `data` folder.
+Run the installer to add Aeri Lowell to the Start menu. For the portable edition, extract the ZIP and run `ytm-rs.exe`. Both editions start with Lowell Green and store settings in their own `data` folder.
 
 ![Aeri Lowell home screen with its compact sidebar, rounded content panel, and green two-row player](docs/readme/lowell/aeri-lowell.jpg)
 

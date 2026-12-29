@@ -17,3 +17,7 @@ cargo build --release --locked --config profile.release.lto=false --config profi
 For the portable package, put `target/release/ytm-rs.exe`, `installer/portable.txt`, `LICENSE`, this README, and the `data` folder next to one another.
 
 This community build does not include credentials for Aeri's hosted lyrics proxy or Last.fm integration.
+
+## Windows installer
+
+After building the Windows x64 executable, compile `installer/lowell.iss` with Inno Setup 6. The installer uses the same theme and initial settings as the portable ZIP. It installs per user and keeps its data under the chosen install directory.
